@@ -124,6 +124,26 @@
   .explain{background:#F3F7F3;border:1px dashed var(--border-strong);border-radius:9px;padding:12px 14px;font-size:13px;color:var(--muted);margin-top:10px;line-height:1.55}
   .explain code{background:#fff;padding:1px 5px;border-radius:4px;border:1px solid var(--border);color:var(--forest-dark)}
 
+  /* Data map (tree viewer) */
+  .tree-legend{display:flex;flex-wrap:wrap;gap:14px;padding:12px 14px;background:var(--cream-100);border:1px solid var(--border);border-radius:9px;font-size:13px;color:var(--muted);margin-bottom:16px}
+  .tree-legend code{background:#fff;border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--forest-dark);font-size:12px;font-family:var(--mono)}
+  .tree details{margin:1px 0}
+  .tree summary{cursor:pointer;padding:6px 8px;border-radius:7px;font-size:14px;list-style:none;user-select:none}
+  .tree summary::-webkit-details-marker{display:none}
+  .tree summary::before{content:"▸";display:inline-block;width:1em;color:var(--muted);transition:transform .12s}
+  .tree details[open]>summary::before{transform:rotate(90deg)}
+  .tree summary:hover{background:var(--cream-100)}
+  .tree summary .cnt{color:var(--muted);font-weight:500;font-size:12px;margin-left:8px}
+  .tree .lvl{border-left:2px solid var(--border);margin-left:14px;padding-left:8px}
+  .tree .t-camp>summary{font-weight:700;color:var(--forest-dark);font-family:var(--serif);font-size:16px}
+  .tree .t-flyer>summary{font-weight:700;color:var(--forest)}
+  .tree .t-aud>summary{font-weight:600;color:var(--bark-700)}
+  .tree .t-route{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;margin:1px 0 1px 14px;border-left:2px solid var(--border);font-size:13px}
+  .tree .t-route:hover{background:var(--cream-100)}
+  .tree .t-route .rname{font-weight:700;color:var(--ink)}
+  .tree .t-route .rcode{font-family:var(--mono);font-size:12px;color:var(--forest)}
+  .tree .t-route .rpage{font-size:12px;color:var(--muted)}
+  .tree .t-route .spacer{flex:1;min-width:6px}
   @media(max-width:640px){
     .grid2,.grid3{grid-template-columns:1fr}
     .card{padding:20px 16px}
@@ -148,6 +168,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button class="btn ghost sm" id="treeBtn">🗂 Data map</button>
       <button class="btn ghost sm" id="importHeaderBtn">⬆ Import legend</button>
       <button class="btn ghost sm" id="startOverBtn">＋ New mailing</button>
       <input type="file" id="legendFile" accept=".csv" class="hidden">
@@ -361,6 +382,26 @@
       </div>
     </div>
 
+    <!-- DATA MAP -->
+    <div id="treePanel" class="hidden">
+      <div class="card">
+        <div class="results-head">
+          <div>
+            <h2>Data map</h2>
+            <p class="hint">Everything you've generated, organized the way it's tracked: <b>Mailing → Flyer → Audience → Route</b>. Each route is one QR code.</p>
+          </div>
+          <div class="toolbar"><button class="btn ghost sm" id="treeCloseBtn">✕ Close</button></div>
+        </div>
+        <div class="tree-legend">
+          <span>📬 <b>Mailing</b> <code>utm_campaign</code></span>
+          <span>🎨 <b>Flyer</b> <code>utm_content</code></span>
+          <span>👥 <b>Audience</b> <code>utm_term</code> 🔒</span>
+          <span>📍 <b>Route</b> → one QR</span>
+        </div>
+        <div id="treeContent"></div>
+      </div>
+    </div>
+
   </main>
 
   <footer class="bot">Built for <b>Foundations Tree Experts</b> by <b>TKBS — Turnkey Business Solutions</b> · Works offline · Your data never leaves this computer</footer>
@@ -497,6 +538,7 @@ function qrToCanvas(text, targetPx, quiet){
 /* ---- Wizard navigation ---- */
 function showStep(n){
   state.step = n;
+  $("#progress").classList.remove("hidden");
   $all(".step").forEach(function(s){ s.classList.toggle("hidden", +s.dataset.step!==n); });
   $all(".pstep").forEach(function(p){
     var ps = +p.dataset.step;
@@ -704,6 +746,7 @@ $("#generateBtn").addEventListener("click", function(){
 
 function renderResults(batch){
   $("#wizard").classList.add("hidden");
+  $("#progress").classList.add("hidden");
   $("#resultsPanel").classList.remove("hidden");
   $("#resultsTitle").textContent = batch.rows.length+" QR code"+(batch.rows.length===1?"":"s")+" ready";
   $("#resultsSummary").textContent =
@@ -893,6 +936,84 @@ function makeZip(files){
   all.forEach(function(c){ out.set(c,pos); pos+=c.length; });
   return out;
 }
+
+/* ---- Data map (tree viewer over all saved mailings) ---- */
+function escHtml(s){ var d=document.createElement("div"); d.textContent=(s==null?"":String(s)); return d.innerHTML; }
+function nRoutes(n){ return n+" route"+(n===1?"":"s"); }
+
+function renderTree(){
+  var el = $("#treeContent");
+  var rows = [];
+  loadBatches().forEach(function(b){ (b.rows||[]).forEach(function(r){ rows.push(r); }); });
+  if(!rows.length){
+    el.innerHTML = '<p class="hint" style="padding:24px 0;text-align:center">No mailings yet. Generate one — or Import a legend — and it will show up here.</p>';
+    return;
+  }
+  // Group: campaign -> flyer(design) -> audience(age·income·term) -> [routes]
+  var tree = {};
+  rows.forEach(function(r){
+    var c = r.campaign||"(no campaign)";
+    var f = r.design||"(unnamed flyer)";
+    var a = (r.age||"?")+" · "+(r.income||"?")+"  ("+(r.term||"?")+")";
+    (tree[c]=tree[c]||{}); (tree[c][f]=tree[c][f]||{}); (tree[c][f][a]=tree[c][f][a]||[]).push(r);
+  });
+  var html = '<div class="tree">';
+  Object.keys(tree).forEach(function(c){
+    var flyers = tree[c], cCount = 0;
+    Object.keys(flyers).forEach(function(f){ Object.keys(flyers[f]).forEach(function(a){ cCount += flyers[f][a].length; }); });
+    html += '<details class="t-camp" open><summary>📬 '+escHtml(c)+'<span class="cnt">'+nRoutes(cCount)+'</span></summary><div class="lvl">';
+    Object.keys(flyers).forEach(function(f){
+      var auds = flyers[f], fCount = 0;
+      Object.keys(auds).forEach(function(a){ fCount += auds[a].length; });
+      html += '<details class="t-flyer" open><summary>🎨 '+escHtml(f)+'<span class="cnt">'+nRoutes(fCount)+'</span></summary><div class="lvl">';
+      Object.keys(auds).forEach(function(a){
+        var rs = auds[a];
+        html += '<details class="t-aud" open><summary>👥 '+escHtml(a)+' 🔒<span class="cnt">'+nRoutes(rs.length)+'</span></summary>';
+        rs.forEach(function(r){
+          html += '<div class="t-route" data-url="'+escHtml(r.url)+'" data-code="'+escHtml(r.content)+'">'+
+            '<span class="rname">📍 '+escHtml(r.route)+'</span>'+
+            '<span class="rcode">'+escHtml(r.content)+'</span>'+
+            '<span class="rpage">→ '+escHtml(r.dest||r.page||"")+'</span>'+
+            '<span class="spacer"></span>'+
+            '<button class="btn ghost sm t-copy">Copy link</button>'+
+            '<button class="btn ghost sm t-png">PNG</button></div>';
+        });
+        html += '</details>';
+      });
+      html += '</div></details>';
+    });
+    html += '</div></details>';
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+$("#treeContent").addEventListener("click", function(e){
+  var row = e.target.closest(".t-route"); if(!row) return;
+  if(e.target.classList.contains("t-copy")){
+    navigator.clipboard.writeText(row.dataset.url).catch(function(){});
+    var t=e.target; t.textContent="Copied!"; setTimeout(function(){ t.textContent="Copy link"; }, 1200);
+  } else if(e.target.classList.contains("t-png")){
+    downloadCanvas(qrToCanvas(row.dataset.url, 640, 4), "QR_"+row.dataset.code+".png");
+  }
+});
+
+var prevView = "wizard";
+function showTree(){
+  prevView = $("#resultsPanel").classList.contains("hidden") ? "wizard" : "results";
+  $("#wizard").classList.add("hidden"); $("#resultsPanel").classList.add("hidden");
+  $("#progress").classList.add("hidden");
+  renderTree();
+  $("#treePanel").classList.remove("hidden");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function hideTree(){
+  $("#treePanel").classList.add("hidden");
+  $("#"+(prevView==="results"?"resultsPanel":"wizard")).classList.remove("hidden");
+  $("#progress").classList.toggle("hidden", prevView!=="wizard");
+}
+$("#treeBtn").addEventListener("click", showTree);
+$("#treeCloseBtn").addEventListener("click", hideTree);
 
 /* ---- Init ---- */
 $("#year").value = new Date().getFullYear();
