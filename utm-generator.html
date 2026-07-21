@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TKBS UTM Link Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Fira+Code:wght@400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body { font-family: 'DM Sans', Arial, sans-serif; background: #F7F8FA; color: #1B2838; }
+  input:focus, select:focus { border-color: #00D4AA !important; outline: none; }
+  button:hover { opacity: 0.85; }
+  ::selection { background: #00D4AA40; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── TKBS Brand Tokens ──
+const brand = {
+  charcoal: "#1B2838",
+  mint: "#00D4AA",
+  white: "#FFFFFF",
+  gray: "#64748B",
+  contentBg: "#F7F8FA",
+  cardBg: "#FFFFFF",
+  border: "#E2E6EB",
+  inputBorder: "#CBD5E1",
+  inputBg: "#FFFFFF",
+  dangerRed: "#EF4444",
+  warningAmber: "#F59E0B",
+  successGreen: "#10B981",
+};
+
+// ── GA4-Aligned Default Presets ──
+const DEFAULT_PRESETS = [
+  { source: "google", medium: "cpc", channel: "Paid Search" },
+  { source: "bing", medium: "cpc", channel: "Paid Search" },
+  { source: "facebook", medium: "cpc", channel: "Paid Social" },
+  { source: "instagram", medium: "cpc", channel: "Paid Social" },
+  { source: "linkedin", medium: "cpc", channel: "Paid Social" },
+  { source: "twitter", medium: "cpc", channel: "Paid Social" },
+  { source: "tiktok", medium: "cpc", channel: "Paid Social" },
+  { source: "pinterest", medium: "cpc", channel: "Paid Social" },
+  { source: "facebook", medium: "social", channel: "Organic Social" },
+  { source: "instagram", medium: "social", channel: "Organic Social" },
+  { source: "linkedin", medium: "social", channel: "Organic Social" },
+  { source: "twitter", medium: "social", channel: "Organic Social" },
+  { source: "tiktok", medium: "social", channel: "Organic Social" },
+  { source: "pinterest", medium: "social", channel: "Organic Social" },
+  { source: "youtube", medium: "social", channel: "Organic Social" },
+  { source: "newsletter", medium: "email", channel: "Email" },
+  { source: "mailchimp", medium: "email", channel: "Email" },
+  { source: "klaviyo", medium: "email", channel: "Email" },
+  { source: "hubspot", medium: "email", channel: "Email" },
+  { source: "activecampaign", medium: "email", channel: "Email" },
+  { source: "google", medium: "display", channel: "Display" },
+  { source: "partner", medium: "affiliate", channel: "Affiliates" },
+  { source: "blog", medium: "referral", channel: "Referral" },
+];
+
+const CHANNEL_COLORS = {
+  "Paid Search": "#3B82F6",
+  "Paid Social": "#8B5CF6",
+  "Organic Social": "#06B6D4",
+  Email: "#F59E0B",
+  Display: "#EF4444",
+  Affiliates: "#10B981",
+  Referral: "#EC4899",
+  Custom: brand.mint,
+  Imported: "#94A3B8",
+};
+
+// ── Helpers ──
+function sanitizeParam(val) {
+  return val.toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9\-_.]/g, "");
+}
+
+function fixUrl(raw) {
+  let url = raw.trim();
+  if (!url) return "";
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  try {
+    const parsed = new URL(url);
+    return parsed.origin + parsed.pathname.replace(/\/+$/, "") + parsed.search + parsed.hash;
+  } catch { return url; }
+}
+
+function buildUtmUrl(base, params) {
+  if (!base) return "";
+  const url = fixUrl(base);
+  const utmParts = [];
+  if (params.source) utmParts.push("utm_source=" + encodeURIComponent(params.source));
+  if (params.medium) utmParts.push("utm_medium=" + encodeURIComponent(params.medium));
+  if (params.campaign) utmParts.push("utm_campaign=" + encodeURIComponent(params.campaign));
+  if (params.term) utmParts.push("utm_term=" + encodeURIComponent(params.term));
+  if (params.content) utmParts.push("utm_content=" + encodeURIComponent(params.content));
+  if (!utmParts.length) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return url + sep + utmParts.join("&");
+}
+
+function getWarnings(params, baseUrl) {
+  const w = [];
+  if (baseUrl && !/^https:\/\//i.test(fixUrl(baseUrl)))
+    w.push({ type: "warn", msg: "URL uses HTTP instead of HTTPS. Consider upgrading to HTTPS for security." });
+  const checkField = (name, val) => {
+    if (!val) return;
+    if (val !== val.toLowerCase()) w.push({ type: "auto", msg: name + " was auto-converted to lowercase." });
+    if (/\s/.test(val)) w.push({ type: "auto", msg: "Spaces in " + name + " were auto-replaced with hyphens." });
+    if (/[^a-z0-9\-_.]/.test(val.toLowerCase().replace(/\s/g, "-")))
+      w.push({ type: "warn", msg: name + " contains special characters that may cause tracking issues." });
+  };
+  checkField("Source", params.rawSource || "");
+  checkField("Medium", params.rawMedium || "");
+  checkField("Campaign", params.rawCampaign || "");
+  checkField("Term", params.rawTerm || "");
+  checkField("Content", params.rawContent || "");
+  if (!params.source) w.push({ type: "error", msg: "Source is required (utm_source)." });
+  if (!params.medium) w.push({ type: "error", msg: "Medium is required (utm_medium)." });
+  if (!params.campaign) w.push({ type: "error", msg: "Campaign is required (utm_campaign)." });
+  if (!baseUrl.trim()) w.push({ type: "error", msg: "Base URL is required." });
+  return w;
+}
+
+function formatDate(iso) {
+  try { return new Date(iso).toLocaleString(); } catch { return iso; }
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split("\n");
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(",").map(h => h.trim().toLowerCase().replace(/['"]/g, ""));
+  return lines.slice(1).map(line => {
+    const vals = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(",");
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = (vals[i] || "").replace(/^["']|["']$/g, "").trim(); });
+    return obj;
+  });
+}
+
+function exportCSV(links) {
+  const headers = ["timestamp","base_url","utm_source","utm_medium","utm_campaign","utm_term","utm_content","full_url"];
+  const rows = links.map(l =>
+    headers.map(h => {
+      const v = h==="full_url"?l.fullUrl:h==="base_url"?l.baseUrl:h==="timestamp"?l.timestamp:l[h.replace("utm_","")]||"";
+      return '"' + String(v).replace(/"/g, '""') + '"';
+    }).join(",")
+  );
+  return [headers.join(","), ...rows].join("\n");
+}
+
+// ── localStorage helpers ──
+const STORAGE_KEYS = { history: "tkbs-utm-history", presets: "tkbs-utm-custom-presets" };
+
+function loadStorage(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveStorage(key, data) {
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch(e) { console.error("Storage save failed:", e); }
+}
+
+// ── Pill component ──
+function ChannelPill({ channel }) {
+  const color = CHANNEL_COLORS[channel] || brand.gray;
+  return (
+    <span style={{
+      display:"inline-block", padding:"2px 8px", borderRadius:99, fontSize:11, fontWeight:600,
+      background: color+"18", color: color, border: "1px solid "+color+"40", whiteSpace:"nowrap"
+    }}>{channel}</span>
+  );
+}
+
+// ── Main App ──
+function UTMGenerator() {
+  const [tab, setTab] = useState("build");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [sourceMode, setSourceMode] = useState("preset");
+  const [selectedPreset, setSelectedPreset] = useState("");
+  const [customSource, setCustomSource] = useState("");
+  const [customMedium, setCustomMedium] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [campaignName, setCampaignName] = useState("");
+  const [campaignDate, setCampaignDate] = useState(() => {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+  });
+  const [term, setTerm] = useState("");
+  const [content, setContent] = useState("");
+  const [history, setHistory] = useState([]);
+  const [customPresets, setCustomPresets] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [bulkSelections, setBulkSelections] = useState(new Set());
+  const [bulkBaseUrl, setBulkBaseUrl] = useState("");
+  const [bulkClient, setBulkClient] = useState("");
+  const [bulkCampaign, setBulkCampaign] = useState("");
+  const [bulkDate, setBulkDate] = useState(() => {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+  });
+  const [bulkTerm, setBulkTerm] = useState("");
+  const [bulkContent, setBulkContent] = useState("");
+  const [bulkGenerated, setBulkGenerated] = useState([]);
+  const [newPresetSource, setNewPresetSource] = useState("");
+  const [newPresetMedium, setNewPresetMedium] = useState("");
+  const [newPresetChannel, setNewPresetChannel] = useState("Custom");
+  const [importStatus, setImportStatus] = useState(null);
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const h = loadStorage(STORAGE_KEYS.history);
+    if (h) setHistory(h);
+    const p = loadStorage(STORAGE_KEYS.presets);
+    if (p) setCustomPresets(p);
+  }, []);
+
+  const allPresets = [...DEFAULT_PRESETS, ...customPresets];
+
+  const activeSource = sourceMode==="preset" && selectedPreset
+    ? allPresets[parseInt(selectedPreset)]?.source || "" : sanitizeParam(customSource);
+  const activeMedium = sourceMode==="preset" && selectedPreset
+    ? allPresets[parseInt(selectedPreset)]?.medium || "" : sanitizeParam(customMedium);
+
+  const campaignParts = [clientName, campaignName, campaignDate].filter(Boolean);
+  const assembledCampaign = sanitizeParam(campaignParts.join("-"));
+
+  const currentParams = {
+    source: activeSource, medium: activeMedium, campaign: assembledCampaign,
+    term: sanitizeParam(term), content: sanitizeParam(content),
+    rawSource: sourceMode==="preset" ? "" : customSource,
+    rawMedium: sourceMode==="preset" ? "" : customMedium,
+    rawCampaign: campaignParts.join("-"), rawTerm: term, rawContent: content,
+  };
+
+  const fullUrl = buildUtmUrl(baseUrl, currentParams);
+  const warnings = getWarnings(currentParams, baseUrl);
+  const hasErrors = warnings.some(w => w.type==="error");
+
+  const addToHistory = useCallback((links) => {
+    setHistory(prev => {
+      const updated = [...links, ...prev];
+      saveStorage(STORAGE_KEYS.history, updated);
+      return updated;
+    });
+  }, []);
+
+  const handleGenerate = () => {
+    if (hasErrors) return;
+    const entry = {
+      id: Date.now().toString(), timestamp: new Date().toISOString(),
+      baseUrl: fixUrl(baseUrl), source: currentParams.source, medium: currentParams.medium,
+      campaign: currentParams.campaign, term: currentParams.term, content: currentParams.content,
+      fullUrl,
+      channel: sourceMode==="preset" && selectedPreset ? allPresets[parseInt(selectedPreset)]?.channel||"Custom" : "Custom",
+    };
+    addToHistory([entry]);
+    navigator.clipboard.writeText(fullUrl).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleBulkGenerate = () => {
+    if (!bulkBaseUrl.trim() || !bulkCampaign.trim() || bulkSelections.size===0) return;
+    const campaign = sanitizeParam([bulkClient, bulkCampaign, bulkDate].filter(Boolean).join("-"));
+    const termVal = sanitizeParam(bulkTerm);
+    const contentVal = sanitizeParam(bulkContent);
+    const links = Array.from(bulkSelections).map(idx => {
+      const preset = allPresets[parseInt(idx)];
+      const params = { source:preset.source, medium:preset.medium, campaign, term:termVal, content:contentVal };
+      return {
+        id: Date.now().toString()+"-"+idx, timestamp: new Date().toISOString(),
+        baseUrl: fixUrl(bulkBaseUrl), source:preset.source, medium:preset.medium,
+        campaign, term:termVal, content:contentVal,
+        fullUrl: buildUtmUrl(bulkBaseUrl, params), channel: preset.channel,
+      };
+    });
+    setBulkGenerated(links);
+    addToHistory(links);
+  };
+
+  const handleExportCSV = () => {
+    const csv = exportCSV(history);
+    const blob = new Blob([csv], { type:"text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "utm-links-" + new Date().toISOString().slice(0,10) + ".csv";
+    a.click(); URL.revokeObjectURL(url);
+  };
+
+  const handleImportCSV = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const rows = parseCSV(ev.target.result);
+        const imported = rows.filter(r => r.base_url||r.full_url||r.url).map((r,i) => ({
+          id: "import-"+Date.now()+"-"+i, timestamp: r.timestamp||new Date().toISOString(),
+          baseUrl: r.base_url||r.url||"", source: r.utm_source||r.source||"",
+          medium: r.utm_medium||r.medium||"", campaign: r.utm_campaign||r.campaign||"",
+          term: r.utm_term||r.term||"", content: r.utm_content||r.content||"",
+          fullUrl: r.full_url||r.tagged_url||"", channel:"Imported",
+        }));
+        if (imported.length) {
+          addToHistory(imported);
+          setImportStatus({ ok:true, count:imported.length });
+        } else {
+          setImportStatus({ ok:false, msg:"No valid rows found. Ensure CSV has columns like base_url, utm_source, utm_medium, utm_campaign." });
+        }
+      } catch(err) { setImportStatus({ ok:false, msg:"Failed to parse CSV: "+err.message }); }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleClearHistory = () => { setHistory([]); saveStorage(STORAGE_KEYS.history, []); };
+
+  const handleDeleteHistoryItem = (id) => {
+    setHistory(prev => {
+      const updated = prev.filter(h => h.id !== id);
+      saveStorage(STORAGE_KEYS.history, updated);
+      return updated;
+    });
+  };
+
+  const handleAddPreset = () => {
+    if (!newPresetSource.trim() || !newPresetMedium.trim()) return;
+    const p = { source:sanitizeParam(newPresetSource), medium:sanitizeParam(newPresetMedium), channel:newPresetChannel||"Custom", custom:true };
+    setCustomPresets(prev => {
+      const updated = [...prev, p];
+      saveStorage(STORAGE_KEYS.presets, updated);
+      return updated;
+    });
+    setNewPresetSource(""); setNewPresetMedium("");
+  };
+
+  const handleDeletePreset = (idx) => {
+    setCustomPresets(prev => {
+      const updated = prev.filter((_,i) => i !== idx);
+      saveStorage(STORAGE_KEYS.presets, updated);
+      return updated;
+    });
+  };
+
+  const filteredHistory = searchQuery
+    ? history.filter(h => {
+        const q = searchQuery.toLowerCase();
+        return (h.source||"").includes(q)||(h.medium||"").includes(q)||(h.campaign||"").includes(q)||
+               (h.baseUrl||"").includes(q)||(h.fullUrl||"").includes(q)||(h.term||"").includes(q)||
+               (h.content||"").includes(q)||(h.channel||"").toLowerCase().includes(q);
+      })
+    : history;
+
+  // ── Styles ──
+  const s = {
+    app: { fontFamily:"'DM Sans','Outfit',Arial,sans-serif", background:brand.contentBg, minHeight:"100vh", color:brand.charcoal },
+    header: { background:brand.charcoal, padding:"16px 24px", display:"flex", alignItems:"center", justifyContent:"space-between" },
+    headerTitle: { color:brand.white, fontSize:18, fontWeight:700, fontFamily:"'Outfit',Arial,sans-serif", letterSpacing:"-0.3px" },
+    headerLabel: { color:brand.gray, fontSize:13, fontWeight:500 },
+    mintLine: { height:3, background:brand.mint },
+    tabs: { display:"flex", gap:0, background:brand.white, borderBottom:"1px solid "+brand.border, overflowX:"auto" },
+    tab: (active) => ({
+      padding:"12px 20px", fontSize:13, fontWeight:active?700:500, color:active?brand.mint:brand.gray,
+      borderBottom:active?"2px solid "+brand.mint:"2px solid transparent",
+      cursor:"pointer", background:"transparent", border:"none", whiteSpace:"nowrap", transition:"all 0.15s", fontFamily:"inherit",
+    }),
+    content: { padding:"20px 24px", maxWidth:960, margin:"0 auto" },
+    card: { background:brand.cardBg, borderRadius:8, border:"1px solid "+brand.border, padding:"20px", marginBottom:16 },
+    label: { display:"block", fontSize:12, fontWeight:600, color:brand.gray, marginBottom:4, textTransform:"uppercase", letterSpacing:"0.5px" },
+    input: {
+      width:"100%", padding:"10px 12px", border:"1px solid "+brand.inputBorder, borderRadius:6, fontSize:14,
+      color:brand.charcoal, background:brand.inputBg, outline:"none", boxSizing:"border-box", fontFamily:"inherit", transition:"border-color 0.15s",
+    },
+    select: {
+      width:"100%", padding:"10px 12px", border:"1px solid "+brand.inputBorder, borderRadius:6, fontSize:14,
+      color:brand.charcoal, background:brand.inputBg, outline:"none", boxSizing:"border-box", fontFamily:"inherit", cursor:"pointer",
+    },
+    row: { display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginBottom:12 },
+    row3: { display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginBottom:12 },
+    btnPrimary: {
+      padding:"10px 20px", background:brand.mint, color:brand.charcoal, border:"none", borderRadius:6,
+      fontSize:14, fontWeight:700, cursor:"pointer", fontFamily:"'Outfit',Arial,sans-serif", transition:"opacity 0.15s",
+    },
+    btnSmall: { padding:"6px 12px", fontSize:12, borderRadius:4, border:"none", cursor:"pointer", fontWeight:600, fontFamily:"inherit" },
+    urlPreview: {
+      background:brand.charcoal, color:brand.mint, padding:"14px 16px", borderRadius:6, fontSize:13,
+      fontFamily:"'Fira Code','Consolas',monospace", wordBreak:"break-all", lineHeight:1.5,
+    },
+    warning: (type) => ({
+      display:"flex", alignItems:"flex-start", gap:6, padding:"6px 10px", borderRadius:4, fontSize:12, marginBottom:4,
+      background: type==="error"?"#FEF2F2":type==="warn"?"#FFFBEB":"#F0FDF4",
+      color: type==="error"?brand.dangerRed:type==="warn"?"#92400E":"#166534",
+      border: "1px solid "+(type==="error"?"#FECACA":type==="warn"?"#FDE68A":"#BBF7D0"),
+    }),
+    sectionTitle: { fontSize:15, fontWeight:700, color:brand.charcoal, marginBottom:12, fontFamily:"'Outfit',Arial,sans-serif" },
+    footer: { background:brand.charcoal, padding:"12px 24px", textAlign:"center", color:brand.gray, fontSize:12 },
+    radio: { display:"flex", gap:16, marginBottom:12 },
+    radioOption: (active) => ({ display:"flex", alignItems:"center", gap:6, cursor:"pointer", fontSize:13, fontWeight:active?600:400, color:active?brand.charcoal:brand.gray }),
+    historyRow: { display:"grid", gridTemplateColumns:"1fr auto", gap:12, padding:"12px 0", borderBottom:"1px solid "+brand.border, alignItems:"start" },
+  };
+
+  // ── Build Tab ──
+  const renderBuild = () => (
+    <div>
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Destination URL</div>
+        <div style={{marginBottom:12}}>
+          <label style={s.label}>Base URL</label>
+          <input style={s.input} placeholder="https://example.com/landing-page" value={baseUrl}
+            onChange={e=>setBaseUrl(e.target.value)} onBlur={()=>baseUrl&&setBaseUrl(fixUrl(baseUrl))} />
+          <div style={{fontSize:11,color:brand.gray,marginTop:4}}>Auto-fixes: adds https://, removes trailing spaces. Do not use UTMs on internal site links.</div>
+        </div>
+      </div>
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Source &amp; Medium</div>
+        <div style={s.radio}>
+          <label style={s.radioOption(sourceMode==="preset")}>
+            <input type="radio" checked={sourceMode==="preset"} onChange={()=>setSourceMode("preset")} /> Use Preset
+          </label>
+          <label style={s.radioOption(sourceMode==="custom")}>
+            <input type="radio" checked={sourceMode==="custom"} onChange={()=>setSourceMode("custom")} /> Custom
+          </label>
+        </div>
+        {sourceMode==="preset" ? (
+          <div>
+            <label style={s.label}>Source / Medium Preset</label>
+            <select style={s.select} value={selectedPreset} onChange={e=>setSelectedPreset(e.target.value)}>
+              <option value="">— Select a preset —</option>
+              {Object.entries(allPresets.reduce((acc,p,i)=>{const ch=p.channel;if(!acc[ch])acc[ch]=[];acc[ch].push({...p,idx:i});return acc;},{}))
+                .map(([channel,items])=>(
+                  <optgroup label={channel} key={channel}>
+                    {items.map(p=><option key={p.idx} value={p.idx}>{p.source} / {p.medium}</option>)}
+                  </optgroup>
+              ))}
+            </select>
+            {selectedPreset && (
+              <div style={{marginTop:6}}>
+                <ChannelPill channel={allPresets[parseInt(selectedPreset)]?.channel||"Custom"} />
+                <span style={{fontSize:12,color:brand.gray,marginLeft:8}}>GA4 will group this under {allPresets[parseInt(selectedPreset)]?.channel}</span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div style={s.row}>
+            <div><label style={s.label}>Source (utm_source)</label><input style={s.input} placeholder="e.g. facebook" value={customSource} onChange={e=>setCustomSource(e.target.value)} /></div>
+            <div><label style={s.label}>Medium (utm_medium)</label><input style={s.input} placeholder="e.g. cpc" value={customMedium} onChange={e=>setCustomMedium(e.target.value)} /></div>
+          </div>
+        )}
+      </div>
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Campaign Name Builder</div>
+        <div style={{fontSize:12,color:brand.gray,marginBottom:12}}>Fields auto-assemble into a standardized campaign name. Format: <strong>client-campaign-YYYY-MM</strong></div>
+        <div style={s.row3}>
+          <div><label style={s.label}>Client Name</label><input style={s.input} placeholder="e.g. acme" value={clientName} onChange={e=>setClientName(e.target.value)} /></div>
+          <div><label style={s.label}>Campaign</label><input style={s.input} placeholder="e.g. spring-sale" value={campaignName} onChange={e=>setCampaignName(e.target.value)} /></div>
+          <div><label style={s.label}>Date (YYYY-MM)</label><input style={s.input} placeholder="2026-03" value={campaignDate} onChange={e=>setCampaignDate(e.target.value)} /></div>
+        </div>
+        {assembledCampaign && (
+          <div style={{padding:"8px 12px",background:"#F0FDF4",border:"1px solid #BBF7D0",borderRadius:4,fontSize:13}}>
+            <span style={{fontWeight:600,color:"#166534"}}>utm_campaign: </span>
+            <code style={{color:brand.charcoal}}>{assembledCampaign}</code>
+          </div>
+        )}
+      </div>
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Optional Parameters</div>
+        <div style={s.row}>
+          <div>
+            <label style={s.label}>Term (utm_term)</label>
+            <input style={s.input} placeholder="Paid search keywords only" value={term} onChange={e=>setTerm(e.target.value)} />
+            <div style={{fontSize:11,color:brand.gray,marginTop:2}}>Use for paid search keyword tracking only.</div>
+          </div>
+          <div>
+            <label style={s.label}>Content (utm_content)</label>
+            <input style={s.input} placeholder="e.g. header-cta, blue-button" value={content} onChange={e=>setContent(e.target.value)} />
+            <div style={{fontSize:11,color:brand.gray,marginTop:2}}>Differentiate A/B variants or link positions.</div>
+          </div>
+        </div>
+      </div>
+
+      {warnings.length > 0 && (
+        <div style={{marginBottom:12}}>
+          {warnings.map((w,i) => (
+            <div key={i} style={s.warning(w.type)}>
+              <span>{w.type==="error"?"✕":w.type==="warn"?"⚠":"✓"}</span><span>{w.msg}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Generated URL</div>
+        <div style={s.urlPreview}>
+          {fullUrl || <span style={{color:brand.gray}}>Fill in the fields above to generate a tagged URL...</span>}
+        </div>
+        <div style={{display:"flex",gap:8,marginTop:12}}>
+          <button style={{...s.btnPrimary,opacity:hasErrors?0.4:1,cursor:hasErrors?"not-allowed":"pointer"}}
+            onClick={handleGenerate} disabled={hasErrors}>
+            {copied ? "Copied & Saved!" : "Generate, Copy & Save"}
+          </button>
+          <button style={{...s.btnSmall,background:brand.contentBg,color:brand.gray,border:"1px solid "+brand.border}}
+            onClick={()=>{if(!hasErrors&&fullUrl)navigator.clipboard.writeText(fullUrl).catch(()=>{});setCopied(true);setTimeout(()=>setCopied(false),1500);}} disabled={hasErrors}>
+            Copy Only
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // ── Bulk Tab ──
+  const renderBulk = () => {
+    const channelGroups = allPresets.reduce((acc,p,i)=>{if(!acc[p.channel])acc[p.channel]=[];acc[p.channel].push({...p,idx:i});return acc;},{});
+    return (
+      <div>
+        <div style={s.card}>
+          <div style={s.sectionTitle}>Bulk URL Generation</div>
+          <p style={{fontSize:13,color:brand.gray,margin:"0 0 16px"}}>Generate the same campaign across multiple source/medium combos at once.</p>
+          <div style={{marginBottom:12}}>
+            <label style={s.label}>Base URL</label>
+            <input style={s.input} placeholder="https://example.com/landing-page" value={bulkBaseUrl} onChange={e=>setBulkBaseUrl(e.target.value)} />
+          </div>
+          <div style={s.row3}>
+            <div><label style={s.label}>Client Name</label><input style={s.input} placeholder="e.g. acme" value={bulkClient} onChange={e=>setBulkClient(e.target.value)} /></div>
+            <div><label style={s.label}>Campaign</label><input style={s.input} placeholder="e.g. spring-sale" value={bulkCampaign} onChange={e=>setBulkCampaign(e.target.value)} /></div>
+            <div><label style={s.label}>Date (YYYY-MM)</label><input style={s.input} placeholder="2026-03" value={bulkDate} onChange={e=>setBulkDate(e.target.value)} /></div>
+          </div>
+          <div style={s.row}>
+            <div><label style={s.label}>Term (optional)</label><input style={s.input} value={bulkTerm} onChange={e=>setBulkTerm(e.target.value)} /></div>
+            <div><label style={s.label}>Content (optional)</label><input style={s.input} value={bulkContent} onChange={e=>setBulkContent(e.target.value)} /></div>
+          </div>
+        </div>
+
+        <div style={s.card}>
+          <div style={s.sectionTitle}>Select Source/Medium Combos</div>
+          <div style={{display:"flex",gap:8,marginBottom:12}}>
+            <button style={{...s.btnSmall,background:brand.mint+"20",color:brand.charcoal}}
+              onClick={()=>setBulkSelections(new Set(allPresets.map((_,i)=>i.toString())))}>Select All</button>
+            <button style={{...s.btnSmall,background:brand.contentBg,color:brand.gray,border:"1px solid "+brand.border}}
+              onClick={()=>setBulkSelections(new Set())}>Clear</button>
+          </div>
+          {Object.entries(channelGroups).map(([channel,items])=>(
+            <div key={channel} style={{marginBottom:12}}>
+              <div style={{fontSize:12,fontWeight:700,color:brand.gray,marginBottom:6,display:"flex",alignItems:"center",gap:8}}>
+                <ChannelPill channel={channel} />
+                <button style={{...s.btnSmall,padding:"2px 8px",background:"transparent",color:brand.mint,fontSize:11}}
+                  onClick={()=>{const ns=new Set(bulkSelections);items.forEach(p=>ns.add(p.idx.toString()));setBulkSelections(ns);}}>Select group</button>
+              </div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                {items.map(p=>{
+                  const selected=bulkSelections.has(p.idx.toString());
+                  return (
+                    <label key={p.idx} style={{display:"flex",alignItems:"center",gap:6,padding:"6px 10px",borderRadius:4,fontSize:13,cursor:"pointer",
+                      background:selected?brand.mint+"15":brand.contentBg,border:"1px solid "+(selected?brand.mint:brand.border),transition:"all 0.15s"}}>
+                      <input type="checkbox" checked={selected} onChange={e=>{const ns=new Set(bulkSelections);e.target.checked?ns.add(p.idx.toString()):ns.delete(p.idx.toString());setBulkSelections(ns);}} />
+                      {p.source} / {p.medium}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{display:"flex",gap:8,marginBottom:16}}>
+          <button style={{...s.btnPrimary,opacity:!bulkBaseUrl||!bulkCampaign||bulkSelections.size===0?0.4:1}}
+            onClick={handleBulkGenerate} disabled={!bulkBaseUrl||!bulkCampaign||bulkSelections.size===0}>
+            Generate {bulkSelections.size} URLs
+          </button>
+        </div>
+
+        {bulkGenerated.length>0 && (
+          <div style={s.card}>
+            <div style={{...s.sectionTitle,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <span>Generated URLs ({bulkGenerated.length})</span>
+              <button style={{...s.btnSmall,background:brand.mint+"20",color:brand.charcoal}}
+                onClick={()=>navigator.clipboard.writeText(bulkGenerated.map(l=>l.fullUrl).join("\n")).catch(()=>{})}>Copy All</button>
+            </div>
+            {bulkGenerated.map(l=>(
+              <div key={l.id} style={{padding:"8px 0",borderBottom:"1px solid "+brand.border,fontSize:12}}>
+                <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}>
+                  <ChannelPill channel={l.channel} /><span style={{fontWeight:600}}>{l.source} / {l.medium}</span>
+                </div>
+                <code style={{fontSize:11,color:brand.gray,wordBreak:"break-all"}}>{l.fullUrl}</code>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ── History Tab ──
+  const renderHistory = () => (
+    <div>
+      <div style={s.card}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,flexWrap:"wrap",gap:8}}>
+          <div style={s.sectionTitle}>Link History ({history.length})</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button style={{...s.btnSmall,background:brand.mint+"20",color:brand.charcoal}} onClick={handleExportCSV} disabled={!history.length}>Export CSV</button>
+            <button style={{...s.btnSmall,background:brand.contentBg,color:brand.gray,border:"1px solid "+brand.border}} onClick={()=>fileInputRef.current?.click()}>Import CSV</button>
+            <input ref={fileInputRef} type="file" accept=".csv" style={{display:"none"}} onChange={handleImportCSV} />
+            {history.length>0 && <button style={{...s.btnSmall,background:"#FEF2F2",color:brand.dangerRed}} onClick={handleClearHistory}>Clear All</button>}
+          </div>
+        </div>
+
+        {importStatus && (
+          <div style={s.warning(importStatus.ok?"auto":"error")}>
+            {importStatus.ok ? "Successfully imported "+importStatus.count+" links." : importStatus.msg}
+            <button style={{marginLeft:8,background:"none",border:"none",cursor:"pointer",fontWeight:700}} onClick={()=>setImportStatus(null)}>✕</button>
+          </div>
+        )}
+
+        <div style={{marginBottom:12}}>
+          <input style={s.input} placeholder="Search by source, medium, campaign, URL..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+        </div>
+
+        {filteredHistory.length===0 ? (
+          <div style={{textAlign:"center",padding:"32px 0",color:brand.gray,fontSize:14}}>
+            {history.length===0 ? "No links generated yet. Use the Build or Bulk tab to create your first UTM link." : "No links match your search."}
+          </div>
+        ) : (
+          <div>
+            {filteredHistory.slice(0,50).map(h=>(
+              <div key={h.id} style={s.historyRow}>
+                <div style={{minWidth:0}}>
+                  <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4,flexWrap:"wrap"}}>
+                    <ChannelPill channel={h.channel||"Custom"} />
+                    <span style={{fontSize:13,fontWeight:600}}>{h.source} / {h.medium}</span>
+                    <span style={{fontSize:11,color:brand.gray}}>{formatDate(h.timestamp)}</span>
+                  </div>
+                  {h.campaign && <div style={{fontSize:12,color:brand.gray,marginBottom:2}}>Campaign: <strong>{h.campaign}</strong></div>}
+                  <code style={{fontSize:11,color:brand.charcoal,wordBreak:"break-all",lineHeight:1.4,display:"block"}}>{h.fullUrl}</code>
+                </div>
+                <div style={{display:"flex",gap:4,flexShrink:0}}>
+                  <button style={{...s.btnSmall,background:brand.mint+"20",color:brand.charcoal}} onClick={()=>navigator.clipboard.writeText(h.fullUrl).catch(()=>{})}>Copy</button>
+                  <button style={{...s.btnSmall,background:"#FEF2F2",color:brand.dangerRed}} onClick={()=>handleDeleteHistoryItem(h.id)}>✕</button>
+                </div>
+              </div>
+            ))}
+            {filteredHistory.length>50 && <div style={{textAlign:"center",padding:12,color:brand.gray,fontSize:12}}>Showing 50 of {filteredHistory.length} results. Export to CSV for full list.</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // ── Presets Tab ──
+  const renderPresets = () => (
+    <div>
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Add Custom Preset</div>
+        <div style={s.row3}>
+          <div><label style={s.label}>Source</label><input style={s.input} placeholder="e.g. reddit" value={newPresetSource} onChange={e=>setNewPresetSource(e.target.value)} /></div>
+          <div><label style={s.label}>Medium</label><input style={s.input} placeholder="e.g. cpc" value={newPresetMedium} onChange={e=>setNewPresetMedium(e.target.value)} /></div>
+          <div>
+            <label style={s.label}>GA4 Channel</label>
+            <select style={s.select} value={newPresetChannel} onChange={e=>setNewPresetChannel(e.target.value)}>
+              {Object.keys(CHANNEL_COLORS).map(c=><option key={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+        <button style={{...s.btnPrimary,marginTop:8,opacity:!newPresetSource||!newPresetMedium?0.4:1}}
+          onClick={handleAddPreset} disabled={!newPresetSource||!newPresetMedium}>Add Preset</button>
+      </div>
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Default Presets (GA4-Aligned)</div>
+        <p style={{fontSize:12,color:brand.gray,margin:"0 0 12px"}}>These presets are hardcoded to align with GA4's default channel groupings. They cannot be deleted.</p>
+        {Object.entries(DEFAULT_PRESETS.reduce((acc,p)=>{if(!acc[p.channel])acc[p.channel]=[];acc[p.channel].push(p);return acc;},{}))
+          .map(([channel,items])=>(
+            <div key={channel} style={{marginBottom:12}}>
+              <div style={{marginBottom:6}}><ChannelPill channel={channel} /></div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                {items.map((p,i)=>(
+                  <span key={i} style={{padding:"4px 10px",background:brand.contentBg,border:"1px solid "+brand.border,borderRadius:4,fontSize:13}}>
+                    {p.source} / {p.medium}
+                  </span>
+                ))}
+              </div>
+            </div>
+        ))}
+      </div>
+
+      {customPresets.length>0 && (
+        <div style={s.card}>
+          <div style={s.sectionTitle}>Custom Presets</div>
+          {customPresets.map((p,i)=>(
+            <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:"1px solid "+brand.border}}>
+              <div style={{display:"flex",alignItems:"center",gap:8}}>
+                <ChannelPill channel={p.channel} /><span style={{fontSize:13,fontWeight:600}}>{p.source} / {p.medium}</span>
+              </div>
+              <button style={{...s.btnSmall,background:"#FEF2F2",color:brand.dangerRed}} onClick={()=>handleDeletePreset(i)}>Delete</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  // ── Guide Tab ──
+  const renderGuide = () => (
+    <div>
+      <div style={s.card}>
+        <div style={s.sectionTitle}>UTM Parameter Reference</div>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+          <thead>
+            <tr style={{borderBottom:"2px solid "+brand.border}}>
+              <th style={{textAlign:"left",padding:"8px 8px 8px 0",color:brand.gray,fontWeight:600,fontSize:12}}>Parameter</th>
+              <th style={{textAlign:"left",padding:8,color:brand.gray,fontWeight:600,fontSize:12}}>Required</th>
+              <th style={{textAlign:"left",padding:8,color:brand.gray,fontWeight:600,fontSize:12}}>Purpose</th>
+              <th style={{textAlign:"left",padding:8,color:brand.gray,fontWeight:600,fontSize:12}}>Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["utm_source","Yes","Where the traffic comes from (the platform)","google, facebook, newsletter"],
+              ["utm_medium","Yes","How the traffic arrives (the channel type)","cpc, social, email, display"],
+              ["utm_campaign","Yes","Which promotion or campaign drove the click","acme-spring-sale-2026-03"],
+              ["utm_term","No","Paid search keyword that triggered the ad","running-shoes, crm-software"],
+              ["utm_content","No","Differentiates links to the same URL (A/B tests, link position)","header-cta, blue-button, variant-a"],
+            ].map(([param,req,purpose,ex])=>(
+              <tr key={param} style={{borderBottom:"1px solid "+brand.border}}>
+                <td style={{padding:"8px 8px 8px 0",fontWeight:600,fontFamily:"monospace"}}>{param}</td>
+                <td style={{padding:8,color:req==="Yes"?brand.dangerRed:brand.gray,fontWeight:600}}>{req}</td>
+                <td style={{padding:8,color:brand.gray}}>{purpose}</td>
+                <td style={{padding:8,fontFamily:"monospace",fontSize:12,color:brand.gray}}>{ex}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>Best Practices Enforced by This Tool</div>
+        <div style={{display:"flex",flexDirection:"column",gap:10,fontSize:13,color:brand.charcoal,lineHeight:1.6}}>
+          {[
+            ["All lowercase, always.","GA4 is case-sensitive — \"Facebook\" and \"facebook\" create separate line items. This tool auto-converts everything to lowercase."],
+            ["Hyphens as separators.","Spaces get URL-encoded as %20 and look messy in reports. Underscores work but hyphens are the modern standard. This tool auto-replaces spaces with hyphens."],
+            ["No special characters.","Characters like @, $, (, ) get percent-encoded and clutter your analytics. This tool warns you and strips them."],
+            ["GA4 channel alignment.","Source/medium presets are chosen to match GA4's default channel grouping rules so traffic is correctly categorized (not \"Unassigned\")."],
+            ["Structured campaign names.","Using client-campaign-YYYY-MM format ensures chronological sorting in reports and prevents the fragmentation that happens when team members use inconsistent naming."],
+            ["Never tag internal links.","UTMs on your own site's navigation will overwrite the original traffic source and break attribution. Only use UTMs on external links pointing to your site."],
+            ["utm_term is for paid search only.","Don't repurpose it for other tracking — it creates noise in your reports and doesn't add meaningful data outside of keyword-level PPC analysis."],
+            ["Core three always required.","Every UTM link must include source, medium, and campaign at minimum. Without all three, your ability to analyze campaign performance is severely limited."],
+          ].map(([title,desc],i)=>(
+            <div key={i}><strong style={{color:brand.mint}}>{title}</strong> {desc}</div>
+          ))}
+        </div>
+      </div>
+
+      <div style={s.card}>
+        <div style={s.sectionTitle}>GA4 Channel Grouping Reference</div>
+        <p style={{fontSize:12,color:brand.gray,margin:"0 0 12px"}}>GA4 uses source + medium combinations to automatically sort traffic into these channels. Using the presets in this tool ensures correct mapping.</p>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+          <thead>
+            <tr style={{borderBottom:"2px solid "+brand.border}}>
+              <th style={{textAlign:"left",padding:"8px 8px 8px 0",color:brand.gray,fontWeight:600,fontSize:12}}>Channel</th>
+              <th style={{textAlign:"left",padding:8,color:brand.gray,fontWeight:600,fontSize:12}}>Source Rule</th>
+              <th style={{textAlign:"left",padding:8,color:brand.gray,fontWeight:600,fontSize:12}}>Medium Rule</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["Paid Search","Recognized search engine (google, bing)","Matches: cpc, ppc, paid*, retargeting"],
+              ["Paid Social","Recognized social site (facebook, instagram, linkedin, etc.)","Matches: cpc, ppc, paid*, retargeting"],
+              ["Organic Social","Recognized social site","Matches: social, social-network, social-media, sm"],
+              ["Email","Any source","Source or medium contains: email, e-mail, e_mail"],
+              ["Display","Any source","Matches: display, banner, expandable, interstitial"],
+              ["Affiliates","Any source","Medium exactly: affiliate"],
+              ["Referral","Any source","Medium exactly: referral"],
+            ].map(([ch,src,med])=>(
+              <tr key={ch} style={{borderBottom:"1px solid "+brand.border}}>
+                <td style={{padding:"8px 8px 8px 0"}}><ChannelPill channel={ch} /></td>
+                <td style={{padding:8,color:brand.gray,fontSize:12}}>{src}</td>
+                <td style={{padding:8,fontFamily:"monospace",fontSize:11,color:brand.gray}}>{med}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
+  // ── Main Render ──
+  return (
+    <div style={s.app}>
+      <div style={s.header}>
+        <div style={s.headerTitle}>UTM Link Generator</div>
+        <div style={s.headerLabel}>TKBS</div>
+      </div>
+      <div style={s.mintLine} />
+      <div style={s.tabs}>
+        {[["build","Build URL"],["bulk","Bulk Generate"],["history","History ("+history.length+")"],["presets","Manage Presets"],["guide","Best Practices"]]
+          .map(([key,label])=>(
+            <button key={key} style={s.tab(tab===key)} onClick={()=>setTab(key)}>{label}</button>
+        ))}
+      </div>
+      <div style={s.content}>
+        {tab==="build" && renderBuild()}
+        {tab==="bulk" && renderBulk()}
+        {tab==="history" && renderHistory()}
+        {tab==="presets" && renderPresets()}
+        {tab==="guide" && renderGuide()}
+      </div>
+      <div style={s.footer}>TKBS — Turnkey Business Solutions · UTM Link Generator v1.0</div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<UTMGenerator />);
+</script>
+</body>
+</html>
