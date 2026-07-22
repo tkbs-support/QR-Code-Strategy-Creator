@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TKBS — Flyer QR &amp; Posting Tracker</title>
+<style>
+  :root{
+    /* TKBS brand tokens (Deep Charcoal + Electric Mint) */
+    --charcoal:#1B2838; --charcoal-dark:#121C28; --charcoal-tint:#F1F3F5;
+    --mint:#00D4AA; --mint-tint:#E6FAF5;
+    --gray:#64748B;
+    /* Semantic mapping */
+    --forest:var(--charcoal); --forest-dark:var(--charcoal-dark);
+    --leaf:var(--mint); --leaf-soft:var(--mint-tint);
+    --cream:#F7F8FA; --card:#FFFFFF; --ink:var(--charcoal); --muted:var(--gray);
+    --border:#E2E6EB; --border-strong:#CBD5E1;
+    --gold:var(--mint); --gold-ink:var(--charcoal);
+    --bark-600:var(--gray); --bark-700:#475569;
+    --danger:#DC2626; --danger-bg:#FEF2F2;
+    --ok:var(--mint); --ok-bg:var(--mint-tint);
+    --shadow:0 1px 2px rgba(27,40,56,.06), 0 6px 20px rgba(27,40,56,.07);
+    --serif:"Outfit",system-ui,"Segoe UI",Arial,sans-serif;
+    --sans:"DM Sans",system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:"Fira Code","Consolas",ui-monospace,monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:var(--sans);background:var(--cream);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;line-height:1.2}
+  code,.mono{font-family:var(--mono)}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:16px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--leaf);box-shadow:0 0 0 3px var(--leaf-soft)}
+
+  /* Layout */
+  .app{min-height:100%;display:flex;flex-direction:column}
+  header.top{background:var(--forest-dark);color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:42px;height:42px;flex:none}
+  .wm-turn{color:#fff}
+  .wm-key{color:var(--mint)}
+  .brand h1{font-size:20px;color:#fff;font-family:var(--serif);font-weight:700;letter-spacing:.03em}
+  .brand .sub{font-size:12px;color:#A9C3AE;font-family:var(--sans)}
+  .top-actions{display:flex;gap:8px;align-items:center}
+  .goldline{height:3px;background:linear-gradient(90deg,var(--leaf),var(--gold))}
+  main{flex:1;width:100%;max-width:940px;margin:0 auto;padding:22px 18px 60px}
+  footer.bot{background:var(--forest-dark);color:#8FA894;text-align:center;font-size:12px;padding:14px}
+  footer.bot b{color:#C8D8CB}
+
+  /* Progress */
+  .progress{display:flex;gap:6px;margin:6px 0 22px;flex-wrap:wrap}
+  .pstep{flex:1;min-width:90px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding-top:10px;border-top:3px solid var(--border);transition:.2s}
+  .pstep.active{color:var(--forest);border-top-color:var(--leaf)}
+  .pstep.done{color:var(--leaf);border-top-color:var(--leaf)}
+  .pstep .n{display:none}
+
+  /* Cards / steps */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:26px}
+  .step h2{font-size:23px;margin-bottom:6px}
+  .step .lede{color:var(--muted);font-size:15px;margin-bottom:22px;max-width:56ch}
+  .field{margin-bottom:20px}
+  label.lbl{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:7px}
+  label.lbl .opt{font-weight:500;color:var(--muted)}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  input.txt,select.sel,textarea.ta{width:100%;padding:12px 13px;border:1px solid var(--border-strong);border-radius:9px;background:#fff;color:var(--ink)}
+  textarea.ta{min-height:150px;resize:vertical;font-family:var(--mono);font-size:14px;line-height:1.6}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+  /* Choice chips (design, season) */
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{padding:11px 16px;border:1.5px solid var(--border-strong);border-radius:10px;background:#fff;font-size:15px;font-weight:600;color:var(--ink);transition:.12s}
+  .chip:hover{border-color:var(--leaf)}
+  .chip.sel{border-color:var(--forest);background:var(--leaf-soft);color:var(--forest-dark);box-shadow:inset 0 0 0 1px var(--forest)}
+
+  /* Buttons */
+  .btn{padding:12px 22px;border:none;border-radius:10px;font-size:15px;font-weight:700}
+  .btn.primary{background:var(--forest);color:#fff}
+  .btn.primary:hover{background:var(--forest-dark)}
+  .btn.primary:disabled{background:#AEBCB2;cursor:not-allowed}
+  .btn.ghost{background:#fff;color:var(--forest-dark);border:1.5px solid var(--border-strong)}
+  .btn.ghost:hover{border-color:var(--leaf)}
+  .btn.sm{padding:8px 14px;font-size:13px;border-radius:8px}
+  .btn.gold{background:var(--gold);color:var(--gold-ink)}
+  .navrow{display:flex;justify-content:space-between;gap:12px;margin-top:26px}
+
+  /* Notices */
+  .notice{display:flex;gap:11px;padding:13px 15px;border-radius:10px;font-size:14px;align-items:flex-start;line-height:1.45}
+  .notice .ic{flex:none;font-size:17px;line-height:1.3}
+  .notice.privacy{background:var(--leaf-soft);border:1px solid #C6DDC9;color:#2A4A32}
+  .notice.tip{background:color-mix(in oklch,var(--bark-600) 10%,white);border:1px solid color-mix(in oklch,var(--bark-600) 28%,white);color:var(--bark-700)}
+  .notice.err{background:var(--danger-bg);border:1px solid #F0C7BB;color:var(--danger);font-weight:600}
+  .hidden{display:none!important}
+
+  /* Review summary */
+  .rev{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:15px;margin:6px 0 4px}
+  .rev dt{color:var(--muted);font-weight:600}
+  .rev dd{font-weight:600;color:var(--ink)}
+  .rev dd .lock{color:var(--gold);font-size:12px;font-weight:700;margin-left:6px}
+
+  /* Results */
+  .results-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  .results-head h2{font-size:22px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+  .qr-card{border:1px solid var(--border);border-radius:12px;background:#fff;padding:16px;display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:var(--shadow)}
+  .qr-card .route{font-weight:700;font-size:15px;color:var(--forest-dark);margin-bottom:10px;word-break:break-word}
+  .qr-card canvas{width:170px;height:170px;image-rendering:pixelated;border:1px solid var(--border);border-radius:8px}
+  .qr-card .code{font-family:var(--mono);font-size:12px;color:var(--muted);margin:10px 0 4px;word-break:break-all}
+  .qr-card .code b{color:var(--forest)}
+  .qr-card .dl{margin-top:8px}
+
+  /* Saved mailings */
+  .saved{margin-top:26px}
+  .saved details summary{cursor:pointer;font-weight:700;color:var(--forest-dark);padding:10px 0;font-size:15px}
+  .saved-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border);font-size:14px;flex-wrap:wrap}
+  .saved-row .meta{color:var(--muted);font-size:13px}
+
+  .whatlink{background:none;border:none;color:var(--leaf);font-weight:600;font-size:13px;text-decoration:underline;padding:0;margin-top:8px}
+  .explain{background:#F3F7F3;border:1px dashed var(--border-strong);border-radius:9px;padding:12px 14px;font-size:13px;color:var(--muted);margin-top:10px;line-height:1.55}
+  .explain code{background:#fff;padding:1px 5px;border-radius:4px;border:1px solid var(--border);color:var(--forest-dark)}
+
+  /* Data map (tree viewer) */
+  .tree-legend{display:flex;flex-wrap:wrap;gap:14px;padding:12px 14px;background:var(--cream-100);border:1px solid var(--border);border-radius:9px;font-size:13px;color:var(--muted);margin-bottom:16px}
+  .tree-legend code{background:#fff;border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--forest-dark);font-size:12px;font-family:var(--mono)}
+  .tree details{margin:1px 0}
+  .tree summary{cursor:pointer;padding:6px 8px;border-radius:7px;font-size:14px;list-style:none;user-select:none}
+  .tree summary::-webkit-details-marker{display:none}
+  .tree summary::before{content:"▸";display:inline-block;width:1em;color:var(--muted);transition:transform .12s}
+  .tree details[open]>summary::before{transform:rotate(90deg)}
+  .tree summary:hover{background:var(--cream-100)}
+  .tree summary .cnt{color:var(--muted);font-weight:500;font-size:12px;margin-left:8px}
+  .tree .lvl{border-left:2px solid var(--border);margin-left:14px;padding-left:8px}
+  .tree .t-camp>summary{font-weight:700;color:var(--forest-dark);font-family:var(--serif);font-size:16px}
+  .tree .t-flyer>summary{font-weight:700;color:var(--forest)}
+  .tree .t-aud>summary{font-weight:600;color:var(--bark-700)}
+  .tree .t-route{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;margin:1px 0 1px 14px;border-left:2px solid var(--border);font-size:13px}
+  .tree .t-route:hover{background:var(--cream-100)}
+  .tree .t-route .rname{font-weight:700;color:var(--ink)}
+  .tree .t-route .rcode{font-family:var(--mono);font-size:12px;color:var(--forest)}
+  .tree .t-route .rpage{font-size:12px;color:var(--muted)}
+  .tree .t-route .spacer{flex:1;min-width:6px}
+  @media(max-width:640px){
+    .grid2,.grid3{grid-template-columns:1fr}
+    .card{padding:20px 16px}
+    .pstep{min-width:0;font-size:0}
+    .pstep::after{content:attr(data-n);font-size:12px}
+  }
+  @media print{
+    header.top,footer.bot,.progress,.navrow,.toolbar,.saved,.whatlink,.explain,.no-print{display:none!important}
+    body{background:#fff}
+    .qr-card{break-inside:avoid;border:1px solid #999}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="TKBS key mark">
+        <circle cx="15" cy="24" r="8.5" fill="none" stroke="#00D4AA" stroke-width="4"/>
+        <rect x="23" y="22" width="21" height="4" fill="#00D4AA"/>
+        <rect x="31" y="26" width="4" height="7" fill="#00D4AA"/>
+        <rect x="40" y="26" width="4" height="7" fill="#00D4AA"/>
+      </svg>
+      <div>
+        <h1><span class="wm-turn">TURN</span><span class="wm-key">KEY</span></h1>
+        <div class="sub">Flyer QR &amp; Posting Tracker</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost sm" id="treeBtn">🗂 Data map</button>
+      <button class="btn ghost sm" id="importHeaderBtn">⬆ Import legend</button>
+      <button class="btn ghost sm" id="startOverBtn">＋ New flyer run</button>
+      <input type="file" id="legendFile" accept=".csv" class="hidden">
+    </div>
+  </header>
+  <div class="goldline"></div>
+
+  <main>
+    <!-- PROGRESS -->
+    <div class="progress" id="progress">
+      <div class="pstep" data-step="1" data-n="Step 1">Timing</div>
+      <div class="pstep" data-step="2" data-n="Step 2">Flyer</div>
+      <div class="pstep" data-step="3" data-n="Step 3">Landing page</div>
+      <div class="pstep" data-step="4" data-n="Step 4">Targeting</div>
+      <div class="pstep" data-step="5" data-n="Step 5">Locations</div>
+      <div class="pstep" data-step="6" data-n="Step 6">Generate</div>
+    </div>
+
+    <!-- WIZARD -->
+    <div id="wizard">
+
+      <!-- STEP 1 -->
+      <section class="card step" data-step="1">
+        <h2>When are these flyers going up?</h2>
+        <p class="lede">This groups everything from this batch together so you can compare it against future flyer runs.</p>
+
+        <div class="field">
+          <label class="lbl">Month</label>
+          <select class="sel" id="monthSelect">
+            <option value="jan">January</option><option value="feb">February</option>
+            <option value="mar">March</option><option value="apr">April</option>
+            <option value="may">May</option><option value="jun">June</option>
+            <option value="jul">July</option><option value="aug">August</option>
+            <option value="sep">September</option><option value="oct">October</option>
+            <option value="nov">November</option><option value="dec">December</option>
+          </select>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label class="lbl">Year</label>
+            <input class="txt" id="year" type="number" min="2024" max="2035" step="1">
+          </div>
+          <div class="field">
+            <label class="lbl">Nickname for this batch <span class="opt">(optional)</span></label>
+            <input class="txt" id="nickname" placeholder="e.g. 10-off-promo">
+            <div class="hint">A short label if this batch has a special offer or theme.</div>
+          </div>
+        </div>
+
+        <div class="navrow">
+          <span></span>
+          <button class="btn primary" data-next>Next →</button>
+        </div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="card step hidden" data-step="2">
+        <h2>Name this flyer</h2>
+        <p class="lede">Give this flyer design a short name. If you ever test more than one design, this is how you'll tell which one got the most scans.</p>
+
+        <div class="field">
+          <label class="lbl">Flyer name</label>
+          <input class="txt" id="designCustom" placeholder="e.g. postcard-front, big-tree-photo, spring-10off">
+          <div class="hint">Just a few words describing this design. One design per batch.</div>
+        </div>
+
+        <div class="navrow">
+          <button class="btn ghost" data-back>← Back</button>
+          <button class="btn primary" data-next>Next →</button>
+        </div>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="card step hidden" data-step="3">
+        <h2>Where should the QR code send people?</h2>
+        <p class="lede">When someone scans the flyer, this is the page on your website they'll land on. Pick the page that matches your offer.</p>
+
+        <div class="field">
+          <label class="lbl">Landing page</label>
+          <select class="sel" id="destSelect"></select>
+        </div>
+        <div class="field hidden" id="customUrlField">
+          <label class="lbl">Paste the exact web address</label>
+          <input class="txt" id="customUrl" placeholder="https://tkbsmarketing.com/...">
+        </div>
+
+        <div class="notice tip"><span class="ic">💡</span><span>Flyers convert best when the QR goes somewhere specific. <b>Book a discovery call</b> or the <b>marketing system quiz</b> usually beat the home page.</span></div>
+
+        <div class="navrow">
+          <button class="btn ghost" data-back>← Back</button>
+          <button class="btn primary" data-next>Next →</button>
+        </div>
+      </section>
+
+      <!-- STEP 4 -->
+      <section class="card step hidden" data-step="4">
+        <h2>Where are you posting, and who are you after?</h2>
+        <p class="lede">For your own records, so you can see which kinds of venues and which business types actually respond.</p>
+
+        <div class="notice privacy"><span class="ic">🔒</span><span><b>This stays private.</b> The venue type and target business you pick are scrambled into a short, meaningless code. Nobody who scans your flyer can see how you categorised them — it just looks like a random tag.</span></div>
+
+        <div class="grid2" style="margin-top:20px">
+          <div class="field">
+            <label class="lbl">Type of place</label>
+            <select class="sel" id="locTypeSelect">
+              <option value="coffee">Coffee shop</option>
+              <option value="cowork">Co-working space</option>
+              <option value="gym">Gym / fitness</option>
+              <option value="chamber">Chamber / business board</option>
+              <option value="community">Community board</option>
+              <option value="retail">Retail storefront</option>
+              <option value="event">Event / conference</option>
+              <option value="other">Other venue</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="lbl">Business type you're targeting</label>
+            <select class="sel" id="bizTypeSelect">
+              <option value="any">Any business</option>
+              <option value="retail">Retail</option>
+              <option value="restaurant">Restaurants / food</option>
+              <option value="homeservices">Home services</option>
+              <option value="ecommerce">E-commerce</option>
+              <option value="professional">Professional services</option>
+              <option value="trades">Trades / contractors</option>
+              <option value="health">Health &amp; wellness</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="whatlink" id="whatCode4">What will the private code look like? ▾</button>
+        <div class="explain hidden" id="explain4"></div>
+
+        <div class="navrow">
+          <button class="btn ghost" data-back>← Back</button>
+          <button class="btn primary" data-next>Next →</button>
+        </div>
+      </section>
+
+      <!-- STEP 5 -->
+      <section class="card step hidden" data-step="5">
+        <h2>Where are you posting these flyers?</h2>
+        <p class="lede">List each spot you're putting a flyer — one per line. You'll get a separate QR code for every location, so you can see exactly which places drive scans.</p>
+
+        <div class="field">
+          <label class="lbl">Posting locations <span class="opt">(one per line)</span></label>
+          <textarea class="ta" id="routes" placeholder="Roos Roast Downtown&#10;Workantile co-working&#10;Ann Arbor Chamber board&#10;Planet Fitness Ypsilanti"></textarea>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:9px">
+            <button type="button" class="btn ghost sm" id="cleanRoutesBtn">🧹 Tidy up list</button>
+            <span class="hint" id="routeCount" style="margin:0"></span>
+          </div>
+          <div class="hint" style="margin-top:9px">Paste a list from your notes and click <b>Tidy up</b> — it strips bullets and numbering, trims spacing, and removes duplicates.</div>
+        </div>
+
+        <div class="notice tip"><span class="ic">🖨️</span><span>Each location gets its <b>own unique QR code</b>. Keep each spot's flyers in their own stack when you print, so the right QR ends up at the right place.</span></div>
+
+        <div class="navrow">
+          <button class="btn ghost" data-back>← Back</button>
+          <button class="btn primary" data-next>Review →</button>
+        </div>
+      </section>
+
+      <!-- STEP 6 -->
+      <section class="card step hidden" data-step="6">
+        <h2>Review &amp; generate</h2>
+        <p class="lede">Double-check the details below, then generate your QR codes.</p>
+
+        <dl class="rev" id="reviewList"></dl>
+
+        <div class="notice err hidden" id="reviewErr"></div>
+
+        <div class="navrow">
+          <button class="btn ghost" data-back>← Back</button>
+          <button class="btn primary" id="generateBtn">✓ Generate QR codes</button>
+        </div>
+      </section>
+
+    </div><!-- /wizard -->
+
+    <!-- RESULTS -->
+    <div id="resultsPanel" class="hidden">
+      <div class="card">
+        <div class="results-head">
+          <div>
+            <h2 id="resultsTitle">Your QR codes are ready</h2>
+            <p class="hint" id="resultsSummary"></p>
+          </div>
+          <div class="toolbar">
+            <button class="btn gold sm" id="dlZip">⬇ Download all QR codes (.zip)</button>
+            <button class="btn primary sm" id="dlCsv">⬇ Download tracking legend (.csv)</button>
+            <button class="btn ghost sm" id="printBtn">🖨 Print sheet</button>
+            <button class="btn ghost sm" id="editBtn">← Edit mailing</button>
+          </div>
+        </div>
+
+        <div class="notice privacy no-print" style="margin-bottom:18px"><span class="ic">📁</span><span><b>Keep the legend file.</b> The tracking legend (.csv) is your decoder — it turns the codes you'll see in Google Analytics back into plain locations and targeting. Every run is also saved on this computer below.</span></div>
+
+        <div class="qr-grid" id="qrGrid"></div>
+      </div>
+
+      <div class="saved card" id="savedWrap">
+        <details id="savedDetails">
+          <summary>📋 Saved flyer runs on this computer (<span id="savedCount">0</span>)</summary>
+          <div class="saved-row" style="border-top:none;padding-top:6px">
+            <div class="meta">Work on two computers? Saved runs live only on this PC. To move one over, download its legend here, then click <b>Import legend</b> on the other computer.</div>
+            <button class="btn ghost sm" id="importSavedBtn">⬆ Import legend (.csv)</button>
+          </div>
+          <div id="savedList"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- DATA MAP -->
+    <div id="treePanel" class="hidden">
+      <div class="card">
+        <div class="results-head">
+          <div>
+            <h2>Data map</h2>
+            <p class="hint">Everything you've generated, organized the way it's tracked: <b>Campaign → Flyer → Targeting → Location</b>. Each location is one QR code.</p>
+          </div>
+          <div class="toolbar"><button class="btn ghost sm" id="treeCloseBtn">✕ Close</button></div>
+        </div>
+        <div class="tree-legend">
+          <span>📬 <b>Campaign</b> <code>utm_campaign</code></span>
+          <span>🎨 <b>Flyer</b> <code>utm_content</code></span>
+          <span>🎯 <b>Targeting</b> <code>utm_term</code> 🔒</span>
+          <span>📍 <b>Location</b> → one QR</span>
+        </div>
+        <div id="treeContent"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="bot">Built by <b>TKBS — Turnkey Business Solutions</b> · Works offline · Your data never leaves this computer</footer>
+</div>
+
+<script>
+/**
+ * Minified by jsDelivr using Terser v5.37.0.
+ * Original file: /npm/qrcode-generator@1.4.4/qrcode.js
+ *
+ * Do NOT use SRI with dynamically generated files! More information: https://www.jsdelivr.com/using-sri-with-dynamic-files
+ */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));
+//# sourceMappingURL=/sm/26b4b0d0b1e283d6b3ec9857ac597d7a60c76ac17be1ef4c965f03086de426bb.map
+</script>
+<script>
+"use strict";
+/* =========================================================================
+   TKBS — Flyer QR & Posting Tracker (for TKBS's own posted flyers)
+   Self-contained, offline. UTM tagging + per-route QR codes with a private
+   (anonymized) audience code, plus CSV legend and ZIP export.
+   ========================================================================= */
+
+var SITE = "https://tkbsmarketing.com";
+
+/* Destination pages (real slugs verified from the live site build) */
+var DESTINATIONS = [
+  { group:"Lead magnets & calls", items:[
+    { key:"discovery", label:"Book a discovery call",     url:SITE+"/lp/discovery-call" },
+    { key:"quiz",      label:"Marketing system quiz",     url:SITE+"/lp/marketing-system-quiz" },
+    { key:"toolkit",   label:"Free toolkit",              url:SITE+"/free-toolkit" },
+    { key:"tools",     label:"Free tools",                url:SITE+"/free-tools" },
+  ]},
+  { group:"Landing pages", items:[
+    { key:"adsnot",    label:"Ads not working",           url:SITE+"/lp/ads-not-working" },
+    { key:"retail",    label:"Retail marketing",          url:SITE+"/lp/retail-marketing" },
+    { key:"playbook",  label:"Retail marketing playbook", url:SITE+"/playbook/retail-marketing" },
+  ]},
+  { group:"Service pages", items:[
+    { key:"services",  label:"All services",              url:SITE+"/services" },
+    { key:"launch",    label:"Launch",                    url:SITE+"/services/launch" },
+    { key:"ignite",    label:"Ignite",                    url:SITE+"/services/ignite" },
+    { key:"boost",     label:"Boost",                     url:SITE+"/services/boost" },
+    { key:"web",       label:"Website services",          url:SITE+"/services/website-services" },
+    { key:"landing",   label:"Landing pages",             url:SITE+"/services/landing-pages" },
+    { key:"paid",      label:"Paid advertising",          url:SITE+"/services/paid-advertising" },
+    { key:"email",     label:"Email marketing",           url:SITE+"/services/email-marketing" },
+    { key:"strategy",  label:"Marketing strategy",        url:SITE+"/services/marketing-strategy" },
+  ]},
+  { group:"Other pages", items:[
+    { key:"home",      label:"Home page",                 url:SITE+"/" },
+    { key:"contact",   label:"Contact",                   url:SITE+"/contact" },
+    { key:"cases",     label:"Case studies",              url:SITE+"/case-studies" },
+    { key:"about",     label:"About",                     url:SITE+"/about" },
+    { key:"blog",      label:"Blog",                      url:SITE+"/blog" },
+    { key:"custom",    label:"Other page (I\'ll paste the link)", url:"" },
+  ]},
+];
+
+var LOCTYPE_LABELS = { coffee:"Coffee shop", cowork:"Co-working space", gym:"Gym / fitness",
+  chamber:"Chamber / business board", community:"Community board", retail:"Retail storefront",
+  event:"Event / conference", other:"Other venue" };
+var BIZTYPE_LABELS = { any:"Any business", retail:"Retail", restaurant:"Restaurants / food",
+  homeservices:"Home services", ecommerce:"E-commerce", professional:"Professional services",
+  trades:"Trades / contractors", health:"Health & wellness" };
+var OWNER_LABELS = { "":"" };
+
+/* ---- State ---- */
+var state = {
+  step:1, season:"jan", design:{code:"",label:""},
+  dest:{key:"",label:"",url:""}
+};
+
+/* ---- Helpers ---- */
+function $(sel,root){ return (root||document).querySelector(sel); }
+function $all(sel,root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
+function slug(s){ return String(s||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+function tight(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,""); }
+
+/* Deterministic, opaque code for the audience segment (age + income + owner).
+   Same audience always produces the same short code, but it reveals nothing. */
+function segCode(age,income,owner){
+  var seed = age+"|"+income+"|"+(owner||"");
+  var h = 2166136261;
+  for(var i=0;i<seed.length;i++){ h ^= seed.charCodeAt(i); h = (h*16777619)>>>0; }
+  return "s"+ h.toString(36).slice(0,4);
+}
+
+function campaignToken(){
+  var y = $("#year").value.trim() || new Date().getFullYear();
+  var parts = [state.season, y];
+  var nick = tight($("#nickname").value);
+  if(nick) parts.push(nick);
+  return parts.join("-");
+}
+
+function buildUrl(base, campaign, content, term){
+  var p = [
+    "utm_source=flyer",
+    "utm_medium=qr",
+    "utm_campaign="+encodeURIComponent(campaign),
+    "utm_content="+encodeURIComponent(content),
+    "utm_term="+encodeURIComponent(term)
+  ];
+  var sep = base.indexOf("?")>-1 ? "&" : "?";
+  return base + sep + p.join("&");
+}
+
+/* ---- QR rendering (qrcode-generator, inlined) ---- */
+function makeQr(text){
+  var qr = qrcode(0, "M");         // type 0 = auto-size, M = ~15% error correction
+  qr.addData(text);
+  qr.make();
+  return qr;
+}
+function qrToCanvas(text, targetPx, quiet){
+  targetPx = targetPx || 640; quiet = (quiet==null)?4:quiet;
+  var qr = makeQr(text);
+  var n = qr.getModuleCount();
+  var cell = Math.max(1, Math.floor(targetPx/(n+quiet*2)));
+  var size = cell*(n+quiet*2);
+  var c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  var ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,size,size);
+  ctx.fillStyle = "#1C3325";
+  for(var r=0;r<n;r++){ for(var col=0;col<n;col++){ if(qr.isDark(r,col)){ ctx.fillRect((col+quiet)*cell,(r+quiet)*cell,cell,cell); } } }
+  return c;
+}
+
+/* ---- Wizard navigation ---- */
+function showStep(n){
+  state.step = n;
+  $("#progress").classList.remove("hidden");
+  $all(".step").forEach(function(s){ s.classList.toggle("hidden", +s.dataset.step!==n); });
+  $all(".pstep").forEach(function(p){
+    var ps = +p.dataset.step;
+    p.classList.toggle("active", ps===n);
+    p.classList.toggle("done", ps<n);
+  });
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(n===6) fillReview();
+}
+
+function validateStep(n){
+  if(n===2){
+    if(!state.design.code) return "Please give this flyer a short name.";
+  }
+  if(n===3){
+    if(!state.dest.key) return "Please choose where the QR code should send people.";
+    if(state.dest.key==="custom"){
+      var u = $("#customUrl").value.trim();
+      if(!/^https?:\/\/.+/i.test(u)) return "Please paste a full web address starting with https://";
+    }
+  }
+  if(n===5){
+    if(parseRoutes().length===0) return "Please add at least one posting location.";
+  }
+  return null;
+}
+
+function parseRoutes(){
+  return $("#routes").value.split("\n").map(function(l){ return l.trim(); }).filter(Boolean);
+}
+
+/* Tidy a pasted list of posting locations: strip bullets/numbering, trim, de-dupe. */
+function extractRoutes(text){
+  var out = [];
+  text.split(/\r?\n/).forEach(function(line){
+    var v = line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, "").trim().replace(/\s{2,}/g, " ");
+    if(v) out.push(v);
+  });
+  return out.filter(function(v,i,a){ return a.indexOf(v)===i; });
+}
+
+/* Tolerant CSV parser (handles quoted fields with commas/quotes) */
+function parseCsv(text){
+  var rows=[], row=[], cur="", q=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; }
+      else cur+=c;
+    } else {
+      if(c==='"') q=true;
+      else if(c===",") { row.push(cur); cur=""; }
+      else if(c==="\r") {}
+      else if(c==="\n") { row.push(cur); rows.push(row); row=[]; cur=""; }
+      else cur+=c;
+    }
+  }
+  if(cur!==""||row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(x){ return x!==""; }); });
+}
+
+/* ---- Step 1: season chips ---- */
+$("#monthSelect").addEventListener("change", function(){ state.season = this.value; });
+
+/* ---- Step 2: flyer name ---- */
+$("#designCustom").addEventListener("input", function(){
+  var v = this.value.trim();
+  state.design = v ? { code:tight(v), label:v } : { code:"", label:"" };
+});
+
+/* ---- Step 3: destination select ---- */
+(function buildDest(){
+  var sel = $("#destSelect");
+  sel.appendChild(new Option("— Choose a page —",""));
+  DESTINATIONS.forEach(function(g){
+    var og = document.createElement("optgroup"); og.label = g.group;
+    g.items.forEach(function(it){
+      var o = new Option(it.label, it.key);
+      o.dataset.url = it.url;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+})();
+$("#destSelect").addEventListener("change", function(){
+  var opt = this.options[this.selectedIndex];
+  var key = this.value;
+  $("#customUrlField").classList.toggle("hidden", key!=="custom");
+  if(!key){ state.dest = {key:"",label:"",url:""}; return; }
+  state.dest = { key:key, label:opt.textContent, url:opt.dataset.url||"" };
+});
+$("#customUrl").addEventListener("input", function(){
+  if(state.dest.key==="custom") state.dest.url = this.value.trim();
+});
+
+/* ---- Step 4: audience explainer ---- */
+$("#whatCode4").addEventListener("click", function(){
+  var box = $("#explain4");
+  var hidden = box.classList.toggle("hidden");
+  this.textContent = (hidden?"What will the private code look like? ▾":"Hide ▴");
+  if(!hidden){
+    var age=$("#locTypeSelect").value, inc=$("#bizTypeSelect").value, own="";
+    var code = segCode(age,inc,own);
+    box.innerHTML = "You picked <b>"+LOCTYPE_LABELS[age]+"</b> · <b>"+BIZTYPE_LABELS[inc]+"</b>"+
+      (own?(" · <b>"+OWNER_LABELS[own]+"</b>"):"")+".<br>On the flyer's web link this becomes just <code>utm_term="+code+"</code> — a random-looking tag. "+
+      "Only your legend file knows it means \""+LOCTYPE_LABELS[age]+", "+BIZTYPE_LABELS[inc]+"\".";
+  }
+});
+
+/* ---- Step 5: live route count + USPS paste clean-up ---- */
+$("#routes").addEventListener("input", function(){
+  var n = parseRoutes().length;
+  $("#routeCount").textContent = n ? ("→ "+n+" QR code"+(n===1?"":"s")+" will be created.") : "";
+});
+$("#cleanRoutesBtn").addEventListener("click", function(){
+  var cleaned = extractRoutes($("#routes").value);
+  if(!cleaned.length){ alert("Add your posting locations to the box first."); return; }
+  $("#routes").value = cleaned.join("\n");
+  $("#routes").dispatchEvent(new Event("input"));
+});
+
+/* ---- Step 6: review ---- */
+function fillReview(){
+  var age=$("#locTypeSelect").value, inc=$("#bizTypeSelect").value, own="";
+  var url = state.dest.key==="custom" ? $("#customUrl").value.trim() : state.dest.url;
+  var rows = [
+    ["Campaign",      campaignToken()],
+    ["Flyer design",  state.design.label+" ("+state.design.code+")"],
+    ["Landing page",  (state.dest.label||"—")],
+    ["Web address",   url||"—"],
+    ["Targeting",     LOCTYPE_LABELS[age]+" · "+BIZTYPE_LABELS[inc]+(own?(" · "+OWNER_LABELS[own]):"")+' <span class="lock">🔒 saved as '+segCode(age,inc,own)+'</span>'],
+    ["Locations",     parseRoutes().length+" location(s) → "+parseRoutes().length+" QR code(s)"]
+  ];
+  $("#reviewList").innerHTML = rows.map(function(r){
+    return "<dt>"+r[0]+"</dt><dd>"+r[1]+"</dd>";
+  }).join("");
+  $("#reviewErr").classList.add("hidden");
+}
+
+/* ---- Nav buttons ---- */
+$all("[data-next]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var err = validateStep(state.step);
+    if(err){ alert(err); return; }
+    showStep(state.step+1);
+  });
+});
+$all("[data-back]").forEach(function(b){
+  b.addEventListener("click", function(){ showStep(state.step-1); });
+});
+
+/* ---- Generate ---- */
+var lastBatch = null;
+
+$("#generateBtn").addEventListener("click", function(){
+  for(var s=1;s<=5;s++){ var e=validateStep(s); if(e){ showStep(s); alert(e); return; } }
+
+  var age=$("#locTypeSelect").value, inc=$("#bizTypeSelect").value, own="";
+  var base = state.dest.key==="custom" ? $("#customUrl").value.trim() : state.dest.url;
+  var campaign = campaignToken();
+  var term = segCode(age,inc,own);
+  var routes = parseRoutes();
+
+  var rows = routes.map(function(rt){
+    var rslug = tight(rt);
+    var content = state.design.code + "-" + rslug;
+    var url = buildUrl(base, campaign, content, term);
+    return {
+      route:rt, content:content, term:term, url:url,
+      design:state.design.label, dest:state.dest.label, page:base,
+      campaign:campaign,
+      age:LOCTYPE_LABELS[age], income:BIZTYPE_LABELS[inc], owner:OWNER_LABELS[own]||""
+    };
+  });
+
+  lastBatch = {
+    id:"b"+Date.now(), when:new Date().toISOString(), campaign:campaign,
+    design:state.design.label, dest:state.dest.label,
+    audience:LOCTYPE_LABELS[age]+" · "+BIZTYPE_LABELS[inc], term:term, rows:rows
+  };
+
+  saveBatch(lastBatch);
+  renderResults(lastBatch);
+});
+
+function renderResults(batch){
+  $("#wizard").classList.add("hidden");
+  $("#progress").classList.add("hidden");
+  $("#resultsPanel").classList.remove("hidden");
+  $("#resultsTitle").textContent = batch.rows.length+" QR code"+(batch.rows.length===1?"":"s")+" ready";
+  $("#resultsSummary").textContent =
+    "Campaign: "+batch.campaign+"  ·  "+batch.design+"  ·  → "+batch.dest+"  ·  targeting code "+batch.term;
+
+  var grid = $("#qrGrid"); grid.innerHTML="";
+  batch.rows.forEach(function(row){
+    var card = document.createElement("div"); card.className="qr-card";
+    var canvas = qrToCanvas(row.url, 640, 4);
+    row._canvas = canvas;
+    var routeEl = document.createElement("div"); routeEl.className="route"; routeEl.textContent=row.route;
+    var codeEl = document.createElement("div"); codeEl.className="code"; codeEl.innerHTML="Tracking code:<br><b>"+row.content+"</b>";
+    var dl = document.createElement("button"); dl.className="btn ghost sm dl"; dl.textContent="⬇ PNG";
+    dl.addEventListener("click", function(){ downloadCanvas(canvas, "QR_"+row.content+".png"); });
+    card.appendChild(routeEl); card.appendChild(canvas); card.appendChild(codeEl); card.appendChild(dl);
+    grid.appendChild(card);
+  });
+  window.scrollTo({top:0,behavior:"smooth"});
+  refreshSaved();
+}
+
+/* ---- Downloads ---- */
+function downloadBlob(blob, name){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a"); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+}
+function downloadCanvas(canvas, name){
+  canvas.toBlob(function(blob){ downloadBlob(blob, name); }, "image/png");
+}
+
+$("#dlCsv").addEventListener("click", function(){ if(lastBatch) downloadBlob(new Blob([buildCsv(lastBatch)],{type:"text/csv"}), "tracking-legend-"+lastBatch.campaign+".csv"); });
+
+function csvCell(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }
+function buildCsv(batch){
+  var head = ["posting_location","tracking_code (utm_content)","targeting_code (utm_term)","flyer_design","place_type_business_type","landing_page","web_address","campaign (utm_campaign)","full_qr_link","generated"];
+  var lines = [head.map(csvCell).join(",")];
+  batch.rows.forEach(function(r){
+    lines.push([r.route, r.content, r.term, r.design, (r.age+" / "+r.income+(r.owner?(" / "+r.owner):"")), r.dest, r.page, r.campaign, r.url, batch.when].map(csvCell).join(","));
+  });
+  return lines.join("\r\n");
+}
+
+/* ZIP (store / no compression) so all QR PNGs come in one file for the printer */
+$("#dlZip").addEventListener("click", function(){
+  if(!lastBatch) return;
+  var btn=this, old=btn.textContent; btn.textContent="Packaging…"; btn.disabled=true;
+  var files=[], pending=lastBatch.rows.length;
+  lastBatch.rows.forEach(function(r){
+    r._canvas.toBlob(function(blob){
+      blob.arrayBuffer().then(function(buf){
+        files.push({ name:"QR_"+r.content+".png", data:new Uint8Array(buf) });
+        if(--pending===0){
+          files.push({ name:"tracking-legend.csv", data:strBytes(buildCsv(lastBatch)) });
+          var zip = makeZip(files);
+          downloadBlob(new Blob([zip],{type:"application/zip"}), "foundations-qr-"+lastBatch.campaign+".zip");
+          btn.textContent=old; btn.disabled=false;
+        }
+      });
+    }, "image/png");
+  });
+});
+
+$("#printBtn").addEventListener("click", function(){ window.print(); });
+$("#editBtn").addEventListener("click", backToWizard);
+$("#startOverBtn").addEventListener("click", function(){
+  if($("#resultsPanel").classList.contains("hidden") || confirm("Start a brand-new flyer run? Your saved runs stay on this computer.")) backToWizard();
+});
+function backToWizard(){
+  $("#resultsPanel").classList.add("hidden");
+  $("#wizard").classList.remove("hidden");
+  showStep(1);
+}
+
+/* ---- Saved mailings (localStorage) ---- */
+var LS_KEY = "tkbs-flyer-qr-batches";
+function loadBatches(){ try{ return JSON.parse(localStorage.getItem(LS_KEY))||[]; }catch(e){ return []; } }
+function saveBatch(b){
+  var all = loadBatches();
+  var slim = { id:b.id, when:b.when, campaign:b.campaign, design:b.design, dest:b.dest, audience:b.audience, term:b.term,
+    rows:b.rows.map(function(r){ return {route:r.route,content:r.content,term:r.term,url:r.url,design:r.design,dest:r.dest,page:r.page,campaign:r.campaign,age:r.age,income:r.income,owner:r.owner}; }) };
+  all.unshift(slim);
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(all.slice(0,50))); }catch(e){}
+}
+function refreshSaved(){
+  var all = loadBatches();
+  $("#savedCount").textContent = all.length;
+  var list = $("#savedList");
+  if(!all.length){ list.innerHTML='<p class="hint" style="padding:10px 0">No saved mailings yet.</p>'; return; }
+  list.innerHTML="";
+  all.forEach(function(b){
+    var row = document.createElement("div"); row.className="saved-row";
+    var d = new Date(b.when);
+    row.innerHTML = '<div><b>'+b.campaign+'</b> — '+b.design+' → '+b.dest+
+      '<div class="meta">'+b.rows.length+' route(s) · audience '+b.audience+' ('+b.term+') · '+d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</div></div>';
+    var btns = document.createElement("div"); btns.style.display="flex"; btns.style.gap="6px";
+    var csvB = document.createElement("button"); csvB.className="btn ghost sm"; csvB.textContent="⬇ Legend";
+    csvB.addEventListener("click", function(){ downloadBlob(new Blob([buildCsv(b)],{type:"text/csv"}), "tracking-legend-"+b.campaign+".csv"); });
+    var openB = document.createElement("button"); openB.className="btn ghost sm"; openB.textContent="↻ Re-open";
+    openB.addEventListener("click", function(){ lastBatch=b; renderResults(b); });
+    btns.appendChild(csvB); btns.appendChild(openB);
+    row.appendChild(btns);
+    list.appendChild(row);
+  });
+}
+
+/* ---- Import a tracking legend CSV (move a mailing between computers) ---- */
+function importLegendCsv(text){
+  var rows = parseCsv(text);
+  if(rows.length < 2) return null;
+  var head = rows[0].map(function(h){ return String(h).toLowerCase(); });
+  function col(){ for(var a=0;a<arguments.length;a++){ for(var i=0;i<head.length;i++){ if(head[i].indexOf(arguments[a])>-1) return i; } } return -1; }
+  var iRoute=col("posting_location","mail_route","route"), iContent=col("tracking_code","utm_content"), iTerm=col("audience_code","utm_term"),
+      iDesign=col("flyer_design","design"), iAud=col("place_type","audience_age","age_income"), iDest=col("landing_page"),
+      iPage=col("web_address"), iCamp=col("campaign"), iUrl=col("full_qr_link","full_url","link"), iGen=col("generated");
+  if(iUrl<0) return null;
+  var data = rows.slice(1).map(function(r){
+    var aud = String(r[iAud]||"").split("/").map(function(s){ return s.trim(); });
+    return {
+      route:r[iRoute]||"", content:r[iContent]||"", term:r[iTerm]||"",
+      design:r[iDesign]||"", dest:r[iDest]||"", page:r[iPage]||"",
+      campaign:r[iCamp]||"", url:(r[iUrl]||"").trim(), _gen:r[iGen]||"",
+      age:aud[0]||"", income:aud[1]||"", owner:(aud[2]&&aud[2]!=="—")?aud[2]:""
+    };
+  }).filter(function(r){ return /^https?:\/\//i.test(r.url); });
+  if(!data.length) return null;
+  var f = data[0];
+  return {
+    id:"imp"+Date.now(), when:f._gen || new Date().toISOString(), campaign:f.campaign||"(imported)",
+    design:f.design||"—", dest:f.dest||"—", audience:(f.age+(f.income?(" · "+f.income):"")), term:f.term, rows:data
+  };
+}
+function handleLegendFile(file){
+  if(!file) return;
+  var rdr = new FileReader();
+  rdr.onload = function(ev){
+    var batch = importLegendCsv(ev.target.result);
+    if(!batch){ alert("Sorry — I couldn't read that file. Please choose a tracking-legend .csv that was downloaded from this tool."); return; }
+    saveBatch(batch); lastBatch = batch; renderResults(batch);
+  };
+  rdr.readAsText(file);
+}
+$("#legendFile").addEventListener("change", function(e){ handleLegendFile(e.target.files[0]); e.target.value=""; });
+$("#importHeaderBtn").addEventListener("click", function(){ $("#legendFile").click(); });
+$("#importSavedBtn").addEventListener("click", function(){ $("#legendFile").click(); });
+
+/* ---- Minimal ZIP writer (store method) ---- */
+function strBytes(str){
+  var utf8 = unescape(encodeURIComponent(str));
+  var out = new Uint8Array(utf8.length);
+  for(var i=0;i<utf8.length;i++) out[i]=utf8.charCodeAt(i);
+  return out;
+}
+var CRC_TABLE = (function(){
+  var t=[]; for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++){ c = (c&1)?(0xEDB88320^(c>>>1)):(c>>>1); } t[n]=c>>>0; } return t;
+})();
+function crc32(bytes){
+  var c=0xFFFFFFFF;
+  for(var i=0;i<bytes.length;i++){ c = CRC_TABLE[(c^bytes[i])&0xFF] ^ (c>>>8); }
+  return (c^0xFFFFFFFF)>>>0;
+}
+function makeZip(files){
+  var chunks=[], central=[], offset=0;
+  function u16(a,v){ a.push(v&255,(v>>8)&255); }
+  function u32(a,v){ a.push(v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255); }
+  files.forEach(function(f){
+    var nameBytes = strBytes(f.name);
+    var crc = crc32(f.data), sz = f.data.length;
+    var local=[]; u32(local,0x04034b50); u16(local,20); u16(local,0); u16(local,0); u16(local,0); u16(local,0);
+    u32(local,crc); u32(local,sz); u32(local,sz); u16(local,nameBytes.length); u16(local,0);
+    var localHeader = new Uint8Array(local);
+    chunks.push(localHeader, nameBytes, f.data);
+    var cen=[]; u32(cen,0x02014b50); u16(cen,20); u16(cen,20); u16(cen,0); u16(cen,0); u16(cen,0); u16(cen,0);
+    u32(cen,crc); u32(cen,sz); u32(cen,sz); u16(cen,nameBytes.length); u16(cen,0); u16(cen,0); u16(cen,0); u16(cen,0); u32(cen,0);
+    u32(cen,offset);
+    central.push(new Uint8Array(cen), nameBytes);
+    offset += localHeader.length + nameBytes.length + f.data.length;
+  });
+  var cenStart = offset, cenSize = 0;
+  central.forEach(function(c){ cenSize += c.length; });
+  var end=[]; u32(end,0x06054b50); u16(end,0); u16(end,0); u16(end,files.length); u16(end,files.length);
+  u32(end,cenSize); u32(end,cenStart); u16(end,0);
+  var all = chunks.concat(central, [new Uint8Array(end)]);
+  var total=0; all.forEach(function(c){ total+=c.length; });
+  var out=new Uint8Array(total), pos=0;
+  all.forEach(function(c){ out.set(c,pos); pos+=c.length; });
+  return out;
+}
+
+/* ---- Data map (tree viewer over all saved mailings) ---- */
+function escHtml(s){ var d=document.createElement("div"); d.textContent=(s==null?"":String(s)); return d.innerHTML; }
+function nRoutes(n){ return n+" location"+(n===1?"":"s"); }
+
+function renderTree(){
+  var el = $("#treeContent");
+  var rows = [];
+  loadBatches().forEach(function(b){ (b.rows||[]).forEach(function(r){ rows.push(r); }); });
+  if(!rows.length){
+    el.innerHTML = '<p class="hint" style="padding:24px 0;text-align:center">No flyer runs yet. Generate one — or Import a legend — and it will show up here.</p>';
+    return;
+  }
+  // Group: campaign -> flyer(design) -> audience(age·income·term) -> [routes]
+  var tree = {};
+  rows.forEach(function(r){
+    var c = r.campaign||"(no campaign)";
+    var f = r.design||"(unnamed flyer)";
+    var a = (r.age||"?")+" · "+(r.income||"?")+"  ("+(r.term||"?")+")";
+    (tree[c]=tree[c]||{}); (tree[c][f]=tree[c][f]||{}); (tree[c][f][a]=tree[c][f][a]||[]).push(r);
+  });
+  var html = '<div class="tree">';
+  Object.keys(tree).forEach(function(c){
+    var flyers = tree[c], cCount = 0;
+    Object.keys(flyers).forEach(function(f){ Object.keys(flyers[f]).forEach(function(a){ cCount += flyers[f][a].length; }); });
+    html += '<details class="t-camp" open><summary>📬 '+escHtml(c)+'<span class="cnt">'+nRoutes(cCount)+'</span></summary><div class="lvl">';
+    Object.keys(flyers).forEach(function(f){
+      var auds = flyers[f], fCount = 0;
+      Object.keys(auds).forEach(function(a){ fCount += auds[a].length; });
+      html += '<details class="t-flyer" open><summary>🎨 '+escHtml(f)+'<span class="cnt">'+nRoutes(fCount)+'</span></summary><div class="lvl">';
+      Object.keys(auds).forEach(function(a){
+        var rs = auds[a];
+        html += '<details class="t-aud" open><summary>🎯 '+escHtml(a)+' 🔒<span class="cnt">'+nRoutes(rs.length)+'</span></summary>';
+        rs.forEach(function(r){
+          html += '<div class="t-route" data-url="'+escHtml(r.url)+'" data-code="'+escHtml(r.content)+'">'+
+            '<span class="rname">📍 '+escHtml(r.route)+'</span>'+
+            '<span class="rcode">'+escHtml(r.content)+'</span>'+
+            '<span class="rpage">→ '+escHtml(r.dest||r.page||"")+'</span>'+
+            '<span class="spacer"></span>'+
+            '<button class="btn ghost sm t-copy">Copy link</button>'+
+            '<button class="btn ghost sm t-png">PNG</button></div>';
+        });
+        html += '</details>';
+      });
+      html += '</div></details>';
+    });
+    html += '</div></details>';
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+$("#treeContent").addEventListener("click", function(e){
+  var row = e.target.closest(".t-route"); if(!row) return;
+  if(e.target.classList.contains("t-copy")){
+    navigator.clipboard.writeText(row.dataset.url).catch(function(){});
+    var t=e.target; t.textContent="Copied!"; setTimeout(function(){ t.textContent="Copy link"; }, 1200);
+  } else if(e.target.classList.contains("t-png")){
+    downloadCanvas(qrToCanvas(row.dataset.url, 640, 4), "QR_"+row.dataset.code+".png");
+  }
+});
+
+var prevView = "wizard";
+function showTree(){
+  prevView = $("#resultsPanel").classList.contains("hidden") ? "wizard" : "results";
+  $("#wizard").classList.add("hidden"); $("#resultsPanel").classList.add("hidden");
+  $("#progress").classList.add("hidden");
+  renderTree();
+  $("#treePanel").classList.remove("hidden");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function hideTree(){
+  $("#treePanel").classList.add("hidden");
+  $("#"+(prevView==="results"?"resultsPanel":"wizard")).classList.remove("hidden");
+  $("#progress").classList.toggle("hidden", prevView!=="wizard");
+}
+$("#treeBtn").addEventListener("click", showTree);
+$("#treeCloseBtn").addEventListener("click", hideTree);
+
+/* ---- Init ---- */
+$("#year").value = new Date().getFullYear();
+var MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+state.season = MONTHS[new Date().getMonth()];
+$("#monthSelect").value = state.season;
+$("#locTypeSelect").value = "coffee";
+$("#bizTypeSelect").value = "any";
+refreshSaved();
+showStep(1);
+</script>
+</body>
+</html>
